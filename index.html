@@ -10,8 +10,8 @@
 (function(){
 var canvas=document.getElementById('c'),gl=canvas.getContext('webgl',{antialias:true});
 if(!gl){document.querySelector('.card p').textContent='WebGL indisponible dans ce navigateur.';return;}
-var vert='attribute vec3 a; uniform mat4 mvp; void main(){gl_Position=mvp*vec4(a,1.0);}';
-var frag='precision mediump float; uniform vec4 color; void main(){gl_FragColor=color;}';
+var vert='attribute vec3 a; uniform mat4 mvp; varying float vLight; varying float vFog; void main(){vec4 p=mvp*vec4(a,1.0);gl_Position=p;vLight=0.82+0.18*max(a.y,0.0);vFog=clamp((p.w-24.0)/150.0,0.0,0.72);}';
+var frag='precision mediump float; uniform vec4 color; varying float vLight; varying float vFog; void main(){vec3 lit=color.rgb*vLight+color.rgb*0.055;vec3 fog=vec3(0.035,0.09,0.16);gl_FragColor=vec4(mix(lit,fog,vFog),color.a);}';
 function sh(type,src){var s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;}
 var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vert));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,frag));gl.linkProgram(pr);gl.useProgram(pr);
 var a=gl.getAttribLocation(pr,'a'),um=gl.getUniformLocation(pr,'mvp'),uc=gl.getUniformLocation(pr,'color');
@@ -49,22 +49,22 @@ addEventListener('keydown',function(e){var k=e.key.toLowerCase();if(k.indexOf('a
 function resize(){var d=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*d;canvas.height=innerHeight*d;gl.viewport(0,0,canvas.width,canvas.height);}addEventListener('resize',resize);resize();
 document.getElementById('go').onclick=function(){running=true;started=performance.now();last=started;document.getElementById('cover').classList.add('hide');canvas.focus();};
 function loop(now){var dt=Math.min((now-last)/1000,.04)||0;last=now;if(running){speed+=(keys.arrowup?45:0)-(keys.arrowdown?80:0)-speed*1.0;speed=Math.max(0,Math.min(90,speed));carX+=((keys.arrowright?1:0)-(keys.arrowleft?1:0))*dt*(2+speed*.09);carX=Math.max(-5.3,Math.min(5.3,carX));distance+=speed*dt;document.getElementById('speed').textContent=Math.round(speed*3.6);var t=(now-started)/1000;document.getElementById('timer').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+String(Math.floor(t%1*1000)).padStart(3,'0');}
-gl.enable(gl.DEPTH_TEST);gl.clearColor(.015,.03,.065,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+gl.enable(gl.DEPTH_TEST);gl.clearColor(.035,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 var P=persp(Math.PI/3,canvas.width/canvas.height,.1,300),cam=[carX*.25,4.5,-9],V=mul(P,look(cam,[carX*.2,0,12]));
 // Sol et piste qui défilent sous la voiture
 box(V,0,-1.2,75,180,.2,180,[.025,.08,.12,1]);
-for(var i=0;i<36;i++){var z=distance%8+i*8+3;var bend=Math.sin((distance+z)*.012)*2.4;box(V,bend,-.95,z,14,.35,8,[.18,.23,.3,1]);box(V,bend-6.8,-.72,z,.12,.08,8,[.1,.95,.85,1]);box(V,bend+6.8,-.72,z,.12,.08,8,[.1,.95,.85,1]);if(i%3===0){box(V,bend-9,1,z,.35,3,.35,[.1,.8,.8,1]);box(V,bend+9,1,z,.35,3,.35,[.1,.8,.8,1]);box(V,bend,2.6,z,18,.22,.35,[.95,.12,.42,1]);}}
+for(var i=0;i<42;i++){var z=distance%9+i*9+3;var bend=Math.sin((distance+z)*.012)*2.4;\n// Asphalte, accotements et bordures de sécurité\nbox(V,bend,-.95,z,14,.34,9,[.12,.16,.22,1]);box(V,bend-7.25,-.78,z,1.0,.16,9,[.34,.12,.24,1]);box(V,bend+7.25,-.78,z,1.0,.16,9,[.34,.12,.24,1]);\nbox(V,bend-6.8,-.72,z,.12,.08,9,[.12,1,.9,1]);box(V,bend+6.8,-.72,z,.12,.08,9,[.12,1,.9,1]);\nif(i%2===0){box(V,bend,-.72,z, .13,.035,3.1,[.72,.86,1,1]);}\n// Glissières et poteaux lumineux\nbox(V,bend-8.15,-.15,z,.18,.9,9,[.035,.13,.2,1]);box(V,bend+8.15,-.15,z,.18,.9,9,[.035,.13,.2,1]);\nif(i%3===0){box(V,bend-8.15,1.05,z,.22,.12,9,[.08,.9,.86,1]);box(V,bend+8.15,1.05,z,.22,.12,9,[.08,.9,.86,1]);}\n// Portiques et bâtiments stylisés en bord de piste\nif(i%4===0){box(V,bend-12,2.4,z,.45,5,.55,[.035,.2,.29,1]);box(V,bend+12,2.4,z,.45,5,.55,[.035,.2,.29,1]);box(V,bend,5,z,24,.28,.55,[.95,.12,.42,1]);box(V,bend-12,5.35,z,.7,.18,.8,[.1,1,.92,1]);box(V,bend+12,5.35,z,.7,.18,.8,[.1,1,.92,1]);}\nif(i%5===0){box(V,bend-15,1.8,z-3,2.2,3.6,2.2,[.045,.12,.2,1]);box(V,bend+15,2.5,z+2,2.8,5,2.5,[.055,.16,.25,1]);box(V,bend-15,3.75,z-3,2.25,.08,2.25,[.08,.85,.9,1]);box(V,bend+15,5.05,z+2,2.85,.08,2.55,[.95,.1,.38,1]);}}
 var x=carX;
  // Carrosserie basse, capot et arrière
  drawCarBody(V,x);
- box(V,x,.34,-.45,1.7,.12,.55,[.95,.08,.32,1]);
+ box(V,x,.34,-.45,1.7,.12,.55,[.95,.08,.32,1]);\n // Splitter avant, diffuseur latéral et lignes aérodynamiques\n box(V,x,.02,2.82,1.9,.1,.42,[.012,.025,.045,1]);\n box(V,x-0.84,.02,2.58,.12,.12,.72,[.08,.95,.9,1]);box(V,x+0.84,.02,2.58,.12,.12,.72,[.08,.95,.9,1]);\n box(V,x-0.78,.12,.25,.12,.16,2.0,[.95,.08,.32,1]);box(V,x+0.78,.12,.25,.12,.16,2.0,[.95,.08,.32,1]);
  box(V,x,.23,2.48,1.1,.08,.12,[.95,.08,.32,1]);
  // Habitacle incliné stylisé et toit
  box(V,x,.78,1.05,1.42,.72,1.7,[.025,.07,.14,1]);
- box(V,x,1.16,1.12,1.18,.12,1.34,[.08,.22,.3,1]);
+ box(V,x,1.16,1.12,1.18,.12,1.34,[.08,.22,.3,1]);\n // Pare-brise panoramique et arceau de cockpit\n box(V,x,.91,1.78,1.16,.42,.52,[.035,.22,.32,1]);\n box(V,x-.68,1.02,1.12,.09,.48,1.42,[.12,.92,.95,1]);box(V,x+.68,1.02,1.12,.09,.48,1.42,[.12,.92,.95,1]);\n box(V,x,1.42,.48,1.55,.09,.12,[.95,.08,.34,1]);
  // Aileron arrière et diffuseur
  box(V,x,.72,-.92,2.25,.12,.22,[.95,.08,.32,1]);
- box(V,x,1.02,-.92,.12,.52,.16,[.95,.08,.32,1]);
+ box(V,x,1.02,-.92,.12,.52,.16,[.95,.08,.32,1]);\n box(V,x,.88,-1.06,2.05,.08,.18,[.08,.95,.9,1]);\n box(V,x-.93,.25,-1.0,.16,.2,.12,[1,.12,.3,1]);box(V,x+.93,.25,-1.0,.16,.2,.12,[1,.12,.3,1]);
  box(V,x,-.17,-.82,1.72,.18,.36,[.01,.025,.04,1]);
  // Quatre roues cylindriques avec jantes lumineuses
  for(var side of [-1,1])for(var front of [-1,1]){var wx=x+side*1.02,wz=1+front*1.12;wheel(V,wx,-.03,wz);box(V,wx+side*.19,-.03,wz,.055,.42,.42,[.08,.9,.92,1]);}
